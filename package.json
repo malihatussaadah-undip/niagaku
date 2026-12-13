@@ -1,0 +1,16 @@
+{
+  "name": "niagaku",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Niagaku — pembuat caption promosi untuk UMKM Indonesia",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "16.5.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  }
+}

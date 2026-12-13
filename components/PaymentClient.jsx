@@ -1,0 +1,212 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useNiagaku } from "@/lib/use-niagaku";
+import { buatTransaksi } from "@/lib/store";
+import { getPlan, formatRupiah, CAPTIONS_PER_GENERATE } from "@/lib/plans";
+import { Icon } from "./Icons";
+import PaymentInstruction from "./PaymentInstruction";
+
+export default function PaymentClient({ paket = "umkm" }) {
+  const { ready, user } = useNiagaku();
+  const router = useRouter();
+  const rencana = getPlan(paket);
+  const plan = rencana.id === "free" ? getPlan("umkm") : rencana;
+  const [proses, setProses] = useState(false);
+  const [galat, setGalat] = useState("");
+
+  function lanjut() {
+    setGalat("");
+    if (!user) {
+      setGalat("Silakan masuk dulu sebelum membuat pesanan.");
+      return;
+    }
+
+    setProses(true);
+    const transaksi = buatTransaksi({ paket: plan.id, metode: "qris" });
+    if (!transaksi) {
+      setGalat("Pesanan gagal dibuat. Coba masuk ulang lalu ulangi.");
+      setProses(false);
+      return;
+    }
+    router.push(`/transaksi/${transaksi.id}`);
+  }
+
+  if (!ready) {
+    return (
+      <div className="container app-page">
+        <div className="skeleton skeleton--judul" />
+        <div className="skeleton skeleton--besar" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="container app-page">
+        <div className="gate-card">
+          <span className="gate-icon">
+            <Icon name="lock" size={26} />
+          </span>
+          <span className="eyebrow">Perlu masuk</span>
+          <h1>Masuk dulu untuk membeli paket.</h1>
+          <p>
+            Pesanan dan kuota akan tersimpan di akunmu. Gunakan akun demo kalau
+            ingin mencoba alur pembayaran tanpa mendaftar.
+          </p>
+          <div className="gate-actions">
+            <Link
+              href={`/masuk?next=${encodeURIComponent(`/pembayaran?paket=${plan.id}`)}`}
+              className="btn btn--primary"
+            >
+              Masuk
+              <Icon name="arrow-right" size={18} />
+            </Link>
+            <Link href="/harga" className="btn btn--secondary">
+              Kembali ke harga
+            </Link>
+          </div>
+          <p className="demo-note">
+            <Icon name="shield" size={15} />
+            Ini simulasi. Tidak ada tagihan sungguhan.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container app-page payment-page">
+      <div className="page-head">
+        <div>
+          <Link href="/harga" className="back-link">
+            <Icon name="arrow-right" size={15} className="back-icon" />
+            Kembali ke harga
+          </Link>
+          <span className="eyebrow">Pembayaran</span>
+          <h1>Selesaikan pesananmu.</h1>
+          <p>
+            Sekali bayar untuk {plan.quota} kali generate. Setiap generate
+            menghasilkan {CAPTIONS_PER_GENERATE} caption.
+          </p>
+        </div>
+      </div>
+
+      <div className="payment-grid">
+        <div className="payment-main">
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <span className="card-kicker">Langkah 1</span>
+                <h2>Ringkasan paket</h2>
+              </div>
+              <span className="plan-tag plan-tag--yellow">Paket UMKM</span>
+            </div>
+            <div className="order-line">
+              <div>
+                <strong>{plan.name}</strong>
+                <p>
+                  {plan.quota} generate × {CAPTIONS_PER_GENERATE} caption ={" "}
+                  {plan.quota * CAPTIONS_PER_GENERATE} caption
+                </p>
+              </div>
+              <strong>{formatRupiah(plan.price)}</strong>
+            </div>
+            <ul className="price-list price-list--ringkas">
+              {plan.features.slice(0, 4).map((fitur) => (
+                <li key={fitur}>
+                  <Icon name="check" size={17} />
+                  <span>{fitur}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <div>
+                <span className="card-kicker">Langkah 2</span>
+                <h2>Pembayaran QRIS</h2>
+              </div>
+            </div>
+
+            <div className="method-grid method-grid--single">
+              <div className="method-card is-active">
+                <span className="method-icon">
+                  <Icon name="qr" size={22} />
+                </span>
+                <span>
+                  <strong>QRIS</strong>
+                  <small>Scan dari e-wallet atau m-banking</small>
+                </span>
+                <span className="radio-dot" aria-hidden="true" />
+              </div>
+            </div>
+
+            <div className="instruction-preview">
+              <PaymentInstruction metode="qris" idTransaksi="DIBUAT-SETELAH-PESANAN" />
+            </div>
+          </section>
+
+          {galat && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={17} />
+              {galat}
+            </p>
+          )}
+
+          <div className="pay-actions">
+            <button
+              type="button"
+              className="btn btn--primary btn--block"
+              onClick={lanjut}
+              disabled={proses}
+            >
+              Buat pesanan & lanjut bayar
+              <Icon name="arrow-right" size={18} />
+            </button>
+            <p>
+              Kamu akan diarahkan ke halaman status transaksi untuk
+              menyelesaikan pembayaran.
+            </p>
+          </div>
+        </div>
+
+        <aside className="order-card card">
+          <span className="card-kicker">Total pesanan</span>
+          <div className="order-total">
+            <strong>{formatRupiah(plan.price)}</strong>
+            <span>sekali bayar</span>
+          </div>
+          <div className="order-detail">
+            <div>
+              <span>Paket</span>
+              <strong>{plan.name}</strong>
+            </div>
+            <div>
+              <span>Kuota</span>
+              <strong>{plan.quota} generate</strong>
+            </div>
+            <div>
+              <span>Caption</span>
+              <strong>{plan.quota * CAPTIONS_PER_GENERATE} caption</strong>
+            </div>
+            <div>
+              <span>Metode</span>
+              <strong>QRIS</strong>
+            </div>
+          </div>
+          <div className="demo-box">
+            <Icon name="shield" size={17} />
+            <p>
+              <strong>Mode demo.</strong> Tidak ada pembayaran sungguhan.
+              Kuota ditambahkan lewat tombol simulasi di halaman status.
+            </p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
