@@ -6,10 +6,9 @@ import { useRouter } from "next/navigation";
 import { useNiagaku } from "@/lib/use-niagaku";
 import { getPlan, formatRupiah, CAPTIONS_PER_GENERATE } from "@/lib/plans";
 import { Icon } from "./Icons";
-import PaymentInstruction from "./PaymentInstruction";
 
 export default function PaymentClient({ paket = "umkm" }) {
-  const { ready, user, error: galatAkun } = useNiagaku();
+  const { ready, user, error: galatAkun, refresh } = useNiagaku();
   const router = useRouter();
   const rencana = getPlan(paket);
   const plan = rencana.id === "free" ? getPlan("umkm") : rencana;
@@ -40,6 +39,8 @@ export default function PaymentClient({ paket = "umkm" }) {
         return;
       }
 
+      // Pastikan halaman status langsung memuat transaksi yang baru dibuat.
+      await refresh();
       router.push(`/transaksi/${data.transaction.id}`);
     } catch {
       setGalat(
@@ -91,7 +92,7 @@ export default function PaymentClient({ paket = "umkm" }) {
           </div>
           <p className="demo-note">
             <Icon name="shield" size={15} />
-            Pembayaran QRIS masih simulasi. Tidak ada tagihan sungguhan.
+            Pembayaran QRIS diproses oleh Midtrans Sandbox.
           </p>
         </div>
       </div>
@@ -166,9 +167,11 @@ export default function PaymentClient({ paket = "umkm" }) {
               </div>
             </div>
 
-            <div className="instruction-preview">
-              <PaymentInstruction metode="qris" idTransaksi="DIBUAT-SETELAH-PESANAN" />
-            </div>
+            <ol className="pay-steps">
+              <li>Tekan tombol buat pesanan untuk mendapatkan kode QRIS.</li>
+              <li>Jendela Midtrans terbuka, lalu pindai QRIS dengan aplikasi pembayaranmu.</li>
+              <li>Kuota 30 generate otomatis masuk setelah pembayaran terverifikasi.</li>
+            </ol>
           </section>
 
           {galat && (
@@ -185,12 +188,12 @@ export default function PaymentClient({ paket = "umkm" }) {
               onClick={lanjut}
               disabled={proses}
             >
-              Buat pesanan & lanjut bayar
-              <Icon name="arrow-right" size={18} />
+              {proses ? "Membuat pesanan…" : "Buat pesanan & lanjut bayar"}
+              {!proses && <Icon name="arrow-right" size={18} />}
             </button>
             <p>
-              Kamu akan diarahkan ke halaman status transaksi untuk
-              menyelesaikan pembayaran.
+              Kamu akan diarahkan ke halaman status untuk membuka pembayaran
+              QRIS Midtrans.
             </p>
           </div>
         </div>
@@ -222,9 +225,9 @@ export default function PaymentClient({ paket = "umkm" }) {
           <div className="demo-box">
             <Icon name="shield" size={17} />
             <p>
-              <strong>Pembayaran simulasi.</strong> Tidak ada uang sungguhan
-              yang ditagih. Kuota ditambahkan lewat konfirmasi di halaman
-              status transaksi.
+              <strong>Midtrans Sandbox.</strong> Pembayaran diproses oleh
+              Midtrans Snap. Kuota hanya ditambahkan setelah notifikasi
+              pembayaran sukses diverifikasi di server.
             </p>
           </div>
         </aside>

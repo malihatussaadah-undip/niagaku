@@ -33,7 +33,7 @@ export async function GET() {
     return NextResponse.json(
       {
         error:
-          "Gagal membaca data akun dari Supabase. Pastikan file SQL sudah dijalankan di project Supabase.",
+          "Gagal membaca data akun dari Supabase. Pastikan file supabase/schema.sql dan supabase/midtrans.sql sudah dijalankan di project Supabase.",
       },
       { status: 500 },
     );

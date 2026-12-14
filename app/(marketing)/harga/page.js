@@ -28,7 +28,7 @@ const faqHarga = [
   {
     tanya: "Metode pembayaran apa saja yang tersedia?",
     jawab:
-      "Pembayaran menggunakan QRIS. Pada versi demo, QRIS masih berupa simulasi dan belum terhubung ke payment gateway sungguhan.",
+      "Pembayaran menggunakan QRIS lewat Midtrans Snap. Pada mode sandbox, pembayaran diuji dengan simulator Midtrans dan tidak menagih uang sungguhan.",
   },
 ];
 
@@ -41,7 +41,7 @@ const langkahBayar = [
   {
     nomor: "02",
     judul: "Pilih metode & bayar",
-    teks: "Scan QRIS yang tampil di halaman pembayaran. Di versi demo, pembayaran disimulasikan.",
+    teks: "Jendela Midtrans Snap terbuka. Pindai kode QRIS dengan e-wallet atau m-banking.",
   },
   {
     nomor: "03",
@@ -179,9 +179,9 @@ export default function HargaPage() {
             ))}
           </div>
           <p className="pricing-note">
-            <Icon name="alert" size={16} />
-            Versi demo: tidak ada pembayaran sungguhan. Alur transaksi bisa
-            dicoba dengan tombol simulasi.
+            <Icon name="shield" size={16} />
+            Pembayaran QRIS diproses oleh Midtrans Sandbox. Kuota ditambahkan
+            otomatis setelah notifikasi pembayaran sukses diverifikasi server.
           </p>
         </div>
       </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
 import { useNiagaku } from "@/lib/use-niagaku";
 import { formatRupiah } from "@/lib/plans";
@@ -7,7 +8,11 @@ import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
 
 export default function TransactionsClient() {
-  const { ready, user, state, error: galatAkun } = useNiagaku();
+  const { ready, user, state, error: galatAkun, refresh } = useNiagaku();
+
+  useEffect(() => {
+    refresh();
+  }, [refresh]);
 
   if (!ready) {
     return (

@@ -27,7 +27,7 @@ export const daftarFaq = [
   {
     tanya: "Di mana data saya disimpan?",
     jawab:
-      "Akun, kuota, riwayat, dan transaksi disimpan di database Supabase. Kata sandi dikelola Supabase Auth. Kuota dan transaksi hanya dapat diubah lewat server, bukan dari browser. Pembayaran QRIS masih simulasi.",
+      "Akun, kuota, riwayat, dan transaksi disimpan di database Supabase. Kata sandi dikelola Supabase Auth. Kuota dan transaksi hanya dapat diubah lewat server, bukan dari browser. Pembayaran QRIS diproses oleh Midtrans Snap.",
   },
 ];
 

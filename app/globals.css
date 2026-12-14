@@ -3425,6 +3425,12 @@ section[id] {
   text-align: center;
 }
 
+.status-fallback-link {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+}
+
 /* ---------- daftar transaksi ---------- */
 
 .transaction-list {

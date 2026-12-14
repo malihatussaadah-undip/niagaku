@@ -1,49 +1,156 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useNiagaku } from "@/lib/use-niagaku";
 import { formatRupiah } from "@/lib/plans";
 import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
-import PaymentInstruction from "./PaymentInstruction";
+
+const CLIENT_KEY = String(
+  process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "",
+).trim();
+
+let janjiSnap = null;
+
+function muatSnap(clientKey) {
+  if (typeof window === "undefined") {
+    return Promise.reject(new Error("Snap hanya tersedia di browser."));
+  }
+
+  if (window.snap) return Promise.resolve(window.snap);
+  if (janjiSnap) return janjiSnap;
+
+  janjiSnap = new Promise((resolve, reject) => {
+    let script = document.querySelector("script[data-midtrans-snap]");
+
+    if (!script) {
+      script = document.createElement("script");
+      script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
+      script.setAttribute("data-client-key", clientKey);
+      script.setAttribute("data-midtrans-snap", "true");
+      script.async = true;
+      document.body.appendChild(script);
+    }
+
+    const selesai = () => {
+      if (window.snap) resolve(window.snap);
+      else reject(new Error("Snap gagal dimuat."));
+    };
+
+    if (script.dataset.loaded === "true") {
+      selesai();
+      return;
+    }
+
+    script.addEventListener(
+      "load",
+      () => {
+        script.dataset.loaded = "true";
+        selesai();
+      },
+      { once: true },
+    );
+
+    script.addEventListener(
+      "error",
+      () => {
+        janjiSnap = null;
+        reject(new Error("Snap gagal dimuat."));
+      },
+      { once: true },
+    );
+  });
+
+  return janjiSnap;
+}
 
 export default function StatusClient() {
   const params = useParams();
   const id = decodeURIComponent(String(params?.id || ""));
   const { ready, user, state, error: galatAkun, refresh } = useNiagaku();
-  const [konfirmasi, setKonfirmasi] = useState(false);
+  const [memproses, setMemproses] = useState(false);
   const [galat, setGalat] = useState("");
+  const [info, setInfo] = useState("");
 
   const transaksi = state.transactions.find((item) => item.id === id);
+  const transaksiId = transaksi?.id || "";
+  const lunas = transaksi?.status === "lunas";
 
-  async function lunasi() {
+  // Muat ulang data akun saat halaman dibuka supaya transaksi yang baru
+  // dibuat langsung terlihat.
+  useEffect(() => {
+    refresh();
+  }, [refresh, id]);
+
+  // Status pembayaran berubah lewat webhook Midtrans, bukan dari browser.
+  // Polling ringan membuat halaman ikut memperbarui kuota tanpa reload.
+  useEffect(() => {
+    if (!transaksiId || lunas) return;
+
+    const timer = setInterval(() => {
+      refresh();
+    }, 5000);
+
+    const saatFokus = () => refresh();
+    window.addEventListener("focus", saatFokus);
+
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", saatFokus);
+    };
+  }, [transaksiId, lunas, refresh]);
+
+  async function bayar() {
     setGalat("");
-    setKonfirmasi(true);
+    setInfo("");
+
+    if (!transaksi?.snapToken) {
+      setGalat(
+        "Token pembayaran tidak tersedia. Buat pesanan baru dari halaman pembayaran.",
+      );
+      return;
+    }
+
+    if (!CLIENT_KEY) {
+      setGalat(
+        "NEXT_PUBLIC_MIDTRANS_CLIENT_KEY belum diisi. Tambahkan client key Midtrans Sandbox lalu jalankan ulang server.",
+      );
+      return;
+    }
+
+    setMemproses(true);
 
     try {
-      const respons = await fetch(
-        `/api/transactions/${encodeURIComponent(id)}/pay`,
-        { method: "POST" },
-      );
-      const data = await respons.json().catch(() => null);
+      const snap = await muatSnap(CLIENT_KEY);
 
-      if (!respons.ok) {
-        setGalat(
-          data?.error ||
-            "Pembayaran tidak dapat dikonfirmasi. Coba lagi sebentar lagi.",
-        );
-        return;
-      }
-
-      await refresh();
+      snap.pay(transaksi.snapToken, {
+        onSuccess: async () => {
+          setInfo(
+            "Pembayaran diterima Midtrans. Menunggu server menambahkan kuota…",
+          );
+          await refresh();
+        },
+        onPending: async () => {
+          setInfo("Pembayaran masih menunggu penyelesaian.");
+          await refresh();
+        },
+        onError: () => {
+          setGalat("Pembayaran gagal diproses Midtrans. Coba lagi.");
+        },
+        onClose: () => {
+          setInfo(
+            "Jendela pembayaran ditutup. Transaksi tetap menunggu sampai kamu menyelesaikan pembayaran.",
+          );
+        },
+      });
     } catch {
       setGalat(
-        "Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.",
+        "Jendela pembayaran Midtrans tidak dapat dibuka. Periksa koneksi internet lalu coba lagi.",
       );
     } finally {
-      setKonfirmasi(false);
+      setMemproses(false);
     }
   }
 
@@ -115,9 +222,6 @@ export default function StatusClient() {
     );
   }
 
-  const lunas = transaksi.status === "lunas";
-  const metode = transaksi.metode === "transfer" ? "Transfer BCA" : "QRIS";
-
   return (
     <div className="container app-page status-page">
       <Link href="/transaksi" className="back-link">
@@ -135,7 +239,7 @@ export default function StatusClient() {
           <p>
             {lunas
               ? `Kuota ${transaksi.jumlahGenerate} generate sudah ditambahkan ke akunmu.`
-              : "Selesaikan pembayaran, lalu tekan tombol konfirmasi simulasi di bawah."}
+              : "Buka pembayaran QRIS Midtrans, lalu selesaikan pembayaran. Halaman ini memperbarui status otomatis."}
           </p>
         </div>
         <span className={`status-badge ${lunas ? "status-badge--lunas" : "status-badge--menunggu"}`}>
@@ -178,7 +282,7 @@ export default function StatusClient() {
               </div>
               <div>
                 <dt>Metode</dt>
-                <dd>{metode}</dd>
+                <dd>{transaksi.metodePembayaran || "QRIS"}</dd>
               </div>
               <div>
                 <dt>Dibuat</dt>
@@ -201,7 +305,7 @@ export default function StatusClient() {
                   <span>
                     {lunas
                       ? formatTanggal(transaksi.dibayarPada)
-                      : "Selesaikan sesuai metode yang dipilih"}
+                      : "Menunggu notifikasi sukses dari Midtrans"}
                   </span>
                 </div>
               </li>
@@ -212,7 +316,7 @@ export default function StatusClient() {
                   <span>
                     {lunas
                       ? `+${transaksi.jumlahGenerate} generate`
-                      : "Otomatis setelah pembayaran dikonfirmasi"}
+                      : "Otomatis setelah notifikasi Midtrans diverifikasi"}
                   </span>
                 </div>
               </li>
@@ -242,7 +346,7 @@ export default function StatusClient() {
               </Link>
               <p className="demo-note">
                 <Icon name="shield" size={15} />
-                Simulasi selesai. Tidak ada uang yang ditagih.
+                Pembayaran diverifikasi oleh Midtrans dan diproses di server.
               </p>
             </div>
           ) : (
@@ -250,11 +354,32 @@ export default function StatusClient() {
               <div className="card-head">
                 <div>
                   <span className="card-kicker">Pembayaran</span>
-                  <h2>{metode}</h2>
+                  <h2>QRIS</h2>
                 </div>
               </div>
 
-              <PaymentInstruction metode={transaksi.metode} idTransaksi={transaksi.id} />
+              <div className="pay-instruction">
+                <div className="qr-wrap">
+                  <span className="empty-illustration" aria-hidden="true">
+                    <Icon name="qr" size={30} />
+                  </span>
+                  <div className="qr-copy">
+                    <span className="qr-brand">Midtrans Snap · Sandbox</span>
+                    <strong>Bayar dengan QRIS</strong>
+                    <p>
+                      Tekan tombol di bawah untuk membuka halaman pembayaran
+                      Midtrans, lalu pindai kode QRIS.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {info && (
+                <p className="toast" role="status">
+                  <Icon name="check" size={17} />
+                  {info}
+                </p>
+              )}
 
               {galat && (
                 <p className="form-error" role="alert">
@@ -263,18 +388,47 @@ export default function StatusClient() {
                 </p>
               )}
 
+              {!transaksi.snapToken && (
+                <p className="form-error" role="alert">
+                  <Icon name="alert" size={17} />
+                  Token pembayaran tidak tersedia. Buat pesanan baru dari
+                  halaman pembayaran.
+                </p>
+              )}
+
+              {!CLIENT_KEY && (
+                <p className="form-error" role="alert">
+                  <Icon name="alert" size={17} />
+                  NEXT_PUBLIC_MIDTRANS_CLIENT_KEY belum diisi di environment.
+                </p>
+              )}
+
               <button
                 type="button"
                 className="btn btn--primary btn--block"
-                onClick={lunasi}
-                disabled={konfirmasi}
+                onClick={bayar}
+                disabled={memproses || !transaksi.snapToken || !CLIENT_KEY}
               >
-                <Icon name="check" size={18} />
-                {konfirmasi ? "Memproses…" : "Konfirmasi pembayaran (simulasi)"}
+                <Icon name="qr" size={18} />
+                {memproses ? "Membuka Midtrans…" : "Bayar dengan QRIS"}
               </button>
+
+              {transaksi.snapRedirectUrl && (
+                <a
+                  href={transaksi.snapRedirectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-button status-fallback-link"
+                >
+                  Buka halaman pembayaran Midtrans
+                </a>
+              )}
+
               <p className="pay-note">
-                Status dan kuota diproses di server. Pada sistem sungguhan,
-                status berubah setelah pembayaran diverifikasi payment gateway.
+                Status dan kuota diproses di server. Jangan tutup halaman ini
+                sampai pembayaran selesai. Kuota ditambahkan hanya sekali
+                setelah notifikasi Midtrans lolos verifikasi signature dan
+                nominal.
               </p>
             </div>
           )}

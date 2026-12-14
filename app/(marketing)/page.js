@@ -99,7 +99,7 @@ const faqLanding = [
   {
     tanya: "Apakah data saya aman?",
     jawab:
-      "Data akun, kuota, riwayat, dan transaksi tersimpan di database Supabase. Kata sandi dikelola Supabase Auth, dan kuota/transaksi hanya bisa diubah lewat server. Pembayaran QRIS masih simulasi.",
+      "Data akun, kuota, riwayat, dan transaksi tersimpan di database Supabase. Kata sandi dikelola Supabase Auth, dan kuota/transaksi hanya bisa diubah lewat server. Pembayaran QRIS diproses oleh Midtrans Snap.",
   },
 ];
 

@@ -50,6 +50,9 @@ create table if not exists public.transactions (
   amount integer not null check (amount >= 0),
   method text not null default 'qris' check (method in ('qris')),
   status text not null default 'menunggu' check (status in ('menunggu', 'lunas')),
+  snap_token text,
+  snap_redirect_url text,
+  payment_type text,
   created_at timestamptz not null default now(),
   paid_at timestamptz
 );
@@ -135,9 +138,10 @@ begin
 end;
 $$;
 
-create or replace function public.bayar_transaksi(
-  p_user_id uuid,
-  p_transaction_id uuid
+create or replace function public.konfirmasi_transaksi_midtrans(
+  p_transaction_id uuid,
+  p_amount integer,
+  p_payment_type text default null
 )
 returns public.transactions
 language plpgsql
@@ -151,20 +155,26 @@ begin
     into trx
     from public.transactions
     where id = p_transaction_id
-      and user_id = p_user_id
     for update;
 
   if not found then
     return null;
   end if;
 
+  -- Idempoten: notifikasi Midtrans bisa datang lebih dari sekali. Setelah
+  -- status lunas, kuota tidak boleh ditambahkan lagi.
   if trx.status = 'lunas' then
     return trx;
   end if;
 
+  if trx.amount <> p_amount then
+    raise exception 'Nominal pembayaran tidak cocok';
+  end if;
+
   update public.transactions
     set status = 'lunas',
-        paid_at = now()
+        paid_at = now(),
+        payment_type = coalesce(p_payment_type, payment_type)
     where id = trx.id
     returning * into trx;
 
@@ -172,7 +182,7 @@ begin
     set quota = quota + trx.generate_count,
         plan = 'umkm',
         updated_at = now()
-    where id = p_user_id;
+    where id = trx.user_id;
 
   return trx;
 end;
@@ -230,8 +240,8 @@ grant all privileges on table public.transactions to service_role;
 
 revoke all on function public.kurangi_kuota(uuid) from public, anon, authenticated;
 revoke all on function public.kembalikan_kuota(uuid) from public, anon, authenticated;
-revoke all on function public.bayar_transaksi(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.konfirmasi_transaksi_midtrans(uuid, integer, text) from public, anon, authenticated;
 
 grant execute on function public.kurangi_kuota(uuid) to service_role;
 grant execute on function public.kembalikan_kuota(uuid) to service_role;
-grant execute on function public.bayar_transaksi(uuid, uuid) to service_role;
+grant execute on function public.konfirmasi_transaksi_midtrans(uuid, integer, text) to service_role;
