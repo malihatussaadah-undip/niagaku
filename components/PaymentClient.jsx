@@ -4,20 +4,19 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useNiagaku } from "@/lib/use-niagaku";
-import { buatTransaksi } from "@/lib/store";
 import { getPlan, formatRupiah, CAPTIONS_PER_GENERATE } from "@/lib/plans";
 import { Icon } from "./Icons";
 import PaymentInstruction from "./PaymentInstruction";
 
 export default function PaymentClient({ paket = "umkm" }) {
-  const { ready, user } = useNiagaku();
+  const { ready, user, error: galatAkun } = useNiagaku();
   const router = useRouter();
   const rencana = getPlan(paket);
   const plan = rencana.id === "free" ? getPlan("umkm") : rencana;
   const [proses, setProses] = useState(false);
   const [galat, setGalat] = useState("");
 
-  function lanjut() {
+  async function lanjut() {
     setGalat("");
     if (!user) {
       setGalat("Silakan masuk dulu sebelum membuat pesanan.");
@@ -25,13 +24,30 @@ export default function PaymentClient({ paket = "umkm" }) {
     }
 
     setProses(true);
-    const transaksi = buatTransaksi({ paket: plan.id, metode: "qris" });
-    if (!transaksi) {
-      setGalat("Pesanan gagal dibuat. Coba masuk ulang lalu ulangi.");
+
+    try {
+      const respons = await fetch("/api/transactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paket: plan.id }),
+      });
+      const data = await respons.json().catch(() => null);
+
+      if (!respons.ok || !data?.transaction?.id) {
+        setGalat(
+          data?.error || "Pesanan gagal dibuat. Coba masuk ulang lalu ulangi.",
+        );
+        return;
+      }
+
+      router.push(`/transaksi/${data.transaction.id}`);
+    } catch {
+      setGalat(
+        "Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.",
+      );
+    } finally {
       setProses(false);
-      return;
     }
-    router.push(`/transaksi/${transaksi.id}`);
   }
 
   if (!ready) {
@@ -53,9 +69,14 @@ export default function PaymentClient({ paket = "umkm" }) {
           <span className="eyebrow">Perlu masuk</span>
           <h1>Masuk dulu untuk membeli paket.</h1>
           <p>
-            Pesanan dan kuota akan tersimpan di akunmu. Gunakan akun demo kalau
-            ingin mencoba alur pembayaran tanpa mendaftar.
+            Pesanan dan kuota akan tersimpan di akunmu setelah kamu masuk.
           </p>
+          {galatAkun && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={17} />
+              {galatAkun}
+            </p>
+          )}
           <div className="gate-actions">
             <Link
               href={`/masuk?next=${encodeURIComponent(`/pembayaran?paket=${plan.id}`)}`}
@@ -70,7 +91,7 @@ export default function PaymentClient({ paket = "umkm" }) {
           </div>
           <p className="demo-note">
             <Icon name="shield" size={15} />
-            Ini simulasi. Tidak ada tagihan sungguhan.
+            Pembayaran QRIS masih simulasi. Tidak ada tagihan sungguhan.
           </p>
         </div>
       </div>
@@ -201,8 +222,9 @@ export default function PaymentClient({ paket = "umkm" }) {
           <div className="demo-box">
             <Icon name="shield" size={17} />
             <p>
-              <strong>Mode demo.</strong> Tidak ada pembayaran sungguhan.
-              Kuota ditambahkan lewat tombol simulasi di halaman status.
+              <strong>Pembayaran simulasi.</strong> Tidak ada uang sungguhan
+              yang ditagih. Kuota ditambahkan lewat konfirmasi di halaman
+              status transaksi.
             </p>
           </div>
         </aside>

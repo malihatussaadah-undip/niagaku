@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useNiagaku } from "@/lib/use-niagaku";
-import { lunasiTransaksi } from "@/lib/store";
 import { formatRupiah } from "@/lib/plans";
 import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
@@ -13,14 +12,39 @@ import PaymentInstruction from "./PaymentInstruction";
 export default function StatusClient() {
   const params = useParams();
   const id = decodeURIComponent(String(params?.id || ""));
-  const { ready, user, state } = useNiagaku();
+  const { ready, user, state, error: galatAkun, refresh } = useNiagaku();
   const [konfirmasi, setKonfirmasi] = useState(false);
+  const [galat, setGalat] = useState("");
 
   const transaksi = state.transactions.find((item) => item.id === id);
 
-  function lunasi() {
+  async function lunasi() {
+    setGalat("");
     setKonfirmasi(true);
-    lunasiTransaksi(id);
+
+    try {
+      const respons = await fetch(
+        `/api/transactions/${encodeURIComponent(id)}/pay`,
+        { method: "POST" },
+      );
+      const data = await respons.json().catch(() => null);
+
+      if (!respons.ok) {
+        setGalat(
+          data?.error ||
+            "Pembayaran tidak dapat dikonfirmasi. Coba lagi sebentar lagi.",
+        );
+        return;
+      }
+
+      await refresh();
+    } catch {
+      setGalat(
+        "Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.",
+      );
+    } finally {
+      setKonfirmasi(false);
+    }
   }
 
   if (!ready) {
@@ -42,6 +66,12 @@ export default function StatusClient() {
           <span className="eyebrow">Perlu masuk</span>
           <h1>Masuk untuk melihat transaksi.</h1>
           <p>Status pembayaran terhubung dengan akun yang membuat pesanan.</p>
+          {galatAkun && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={17} />
+              {galatAkun}
+            </p>
+          )}
           <div className="gate-actions">
             <Link
               href={`/masuk?next=${encodeURIComponent(`/transaksi/${id}`)}`}
@@ -69,8 +99,8 @@ export default function StatusClient() {
           <span className="eyebrow">Transaksi</span>
           <h1>Transaksi tidak ditemukan.</h1>
           <p>
-            Kode transaksi <strong>{id || "-"}</strong> tidak ada di perangkat
-            ini. Pastikan kamu membuka tautan dari akun yang sama.
+            Kode transaksi <strong>{id || "-"}</strong> tidak ditemukan di
+            akunmu. Pastikan kamu membuka tautan dari akun yang sama.
           </p>
           <div className="gate-actions">
             <Link href="/transaksi" className="btn btn--primary">
@@ -105,7 +135,7 @@ export default function StatusClient() {
           <p>
             {lunas
               ? `Kuota ${transaksi.jumlahGenerate} generate sudah ditambahkan ke akunmu.`
-              : "Selesaikan pembayaran, lalu tekan tombol konfirmasi demo di bawah."}
+              : "Selesaikan pembayaran, lalu tekan tombol konfirmasi simulasi di bawah."}
           </p>
         </div>
         <span className={`status-badge ${lunas ? "status-badge--lunas" : "status-badge--menunggu"}`}>
@@ -226,6 +256,13 @@ export default function StatusClient() {
 
               <PaymentInstruction metode={transaksi.metode} idTransaksi={transaksi.id} />
 
+              {galat && (
+                <p className="form-error" role="alert">
+                  <Icon name="alert" size={17} />
+                  {galat}
+                </p>
+              )}
+
               <button
                 type="button"
                 className="btn btn--primary btn--block"
@@ -233,11 +270,11 @@ export default function StatusClient() {
                 disabled={konfirmasi}
               >
                 <Icon name="check" size={18} />
-                {konfirmasi ? "Memproses…" : "Simulasikan pembayaran (demo)"}
+                {konfirmasi ? "Memproses…" : "Konfirmasi pembayaran (simulasi)"}
               </button>
               <p className="pay-note">
-                Tombol ini hanya ada di versi demo. Di sistem sungguhan, status
-                berubah setelah pembayaran diverifikasi.
+                Status dan kuota diproses di server. Pada sistem sungguhan,
+                status berubah setelah pembayaran diverifikasi payment gateway.
               </p>
             </div>
           )}

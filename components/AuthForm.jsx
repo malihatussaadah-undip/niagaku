@@ -3,7 +3,6 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { masuk } from "@/lib/store";
 import { Icon } from "./Icons";
 
 function tujuanAman(nextPath) {
@@ -17,13 +16,18 @@ function tujuanAman(nextPath) {
   return "/dashboard";
 }
 
-export default function AuthForm({ mode = "masuk", nextPath = "/dashboard" }) {
+export default function AuthForm({
+  mode = "masuk",
+  nextPath = "/dashboard",
+  pesanAwal = "",
+}) {
   const router = useRouter();
   const [nama, setNama] = useState("");
   const [email, setEmail] = useState("");
   const [sandi, setSandi] = useState("");
   const [lihatSandi, setLihatSandi] = useState(false);
-  const [galat, setGalat] = useState("");
+  const [galat, setGalat] = useState(pesanAwal);
+  const [sukses, setSukses] = useState("");
   const [proses, setProses] = useState(false);
 
   const tujuan = tujuanAman(nextPath);
@@ -32,9 +36,10 @@ export default function AuthForm({ mode = "masuk", nextPath = "/dashboard" }) {
       ? `/daftar${tujuan !== "/dashboard" ? `?next=${encodeURIComponent(tujuan)}` : ""}`
       : `/masuk${tujuan !== "/dashboard" ? `?next=${encodeURIComponent(tujuan)}` : ""}`;
 
-  function kirim(event) {
+  async function kirim(event) {
     event.preventDefault();
     setGalat("");
+    setSukses("");
 
     const emailBersih = email.trim();
     if (mode === "daftar" && nama.trim().length < 2) {
@@ -51,16 +56,40 @@ export default function AuthForm({ mode = "masuk", nextPath = "/dashboard" }) {
     }
 
     setProses(true);
-    masuk({
-      email: emailBersih,
-      nama: mode === "daftar" ? nama.trim() : undefined,
-    });
-    router.push(tujuan);
-  }
 
-  function pakaiDemo() {
-    masuk({ email: "demo@niagaku.id", nama: "Toko Demo" });
-    router.push("/dashboard");
+    try {
+      const respons = await fetch(`/api/auth/${mode === "masuk" ? "login" : "register"}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: emailBersih,
+          sandi,
+          nama: mode === "daftar" ? nama.trim() : undefined,
+          next: tujuan,
+        }),
+      });
+
+      const data = await respons.json().catch(() => null);
+
+      if (!respons.ok) {
+        setGalat(data?.error || "Terjadi kesalahan. Coba lagi sebentar lagi.");
+        return;
+      }
+
+      if (data?.needsConfirmation) {
+        setSukses(data.message);
+        return;
+      }
+
+      router.push(tujuan);
+      router.refresh();
+    } catch {
+      setGalat(
+        "Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.",
+      );
+    } finally {
+      setProses(false);
+    }
   }
 
   return (
@@ -147,24 +176,26 @@ export default function AuthForm({ mode = "masuk", nextPath = "/dashboard" }) {
           </p>
         )}
 
+        {sukses && (
+          <p className="form-success" role="status">
+            <Icon name="check" size={17} />
+            {sukses}
+          </p>
+        )}
+
         <button
           type="submit"
           className="btn btn--primary btn--block"
           disabled={proses}
         >
-          {mode === "masuk" ? "Masuk ke dashboard" : "Buat akun & mulai"}
-          <Icon name="arrow-right" size={18} />
+          {proses
+            ? "Memproses..."
+            : mode === "masuk"
+              ? "Masuk ke dashboard"
+              : "Buat akun & mulai"}
+          {!proses && <Icon name="arrow-right" size={18} />}
         </button>
       </form>
-
-      <div className="auth-divider">
-        <span>atau</span>
-      </div>
-
-      <button type="button" className="btn btn--secondary btn--block" onClick={pakaiDemo}>
-        <Icon name="sparkles" size={18} />
-        Masuk dengan akun demo
-      </button>
 
       <p className="auth-switch">
         {mode === "masuk" ? "Belum punya akun? " : "Sudah punya akun? "}
@@ -175,8 +206,8 @@ export default function AuthForm({ mode = "masuk", nextPath = "/dashboard" }) {
 
       <p className="demo-note">
         <Icon name="shield" size={15} />
-        Mode demo: kata sandi tidak disimpan. Data kuota dan riwayat hanya
-        tersimpan di browser perangkat ini.
+        Kata sandi dikelola Supabase Auth. Kuota dan riwayat tersimpan di
+        akunmu, bukan di browser.
       </p>
     </div>
   );

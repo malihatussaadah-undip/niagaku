@@ -15,7 +15,7 @@ export default function Footer() {
           </p>
           <span className="footer-badge">
             <span className="dot" aria-hidden="true" />
-            Versi demo · data tersimpan di browser
+            Akun aman · data tersimpan di server
           </span>
         </div>
 

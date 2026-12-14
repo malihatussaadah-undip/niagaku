@@ -41,8 +41,8 @@ export default function AuthAside({ mode = "masuk" }) {
       <div className="auth-prinsip">
         <Icon name="shield" size={18} />
         <p>
-          <strong>Tanpa testimoni palsu.</strong> Contoh caption bisa kamu baca
-          langsung di halaman utama, jadi kamu bisa menilai hasilnya sendiri.
+          <strong>Akun aman.</strong> Login memakai Supabase Auth. Kuota dan
+          riwayat diproses di server, bukan disimpan di browser.
         </p>
       </div>
 

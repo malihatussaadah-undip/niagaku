@@ -16,7 +16,7 @@ export default function AppLayout({ children }) {
             <span aria-hidden="true">·</span>
             <Link href="/harga">Harga</Link>
             <span aria-hidden="true">·</span>
-            <span>Mode demo</span>
+            <span>Akun aman · Supabase</span>
           </p>
         </div>
       </footer>

@@ -2132,6 +2132,24 @@ section[id] {
   margin-top: 1px;
 }
 
+.form-success {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid #bce4d5;
+  border-radius: 10px;
+  background: var(--green-soft);
+  color: var(--green-ink, #166534);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.form-success svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
 .auth-divider {
   display: flex;
   align-items: center;

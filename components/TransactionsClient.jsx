@@ -7,7 +7,7 @@ import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
 
 export default function TransactionsClient() {
-  const { ready, user, state } = useNiagaku();
+  const { ready, user, state, error: galatAkun } = useNiagaku();
 
   if (!ready) {
     return (
@@ -28,8 +28,14 @@ export default function TransactionsClient() {
           <span className="eyebrow">Transaksi</span>
           <h1>Masuk untuk melihat transaksi.</h1>
           <p>
-            Riwayat pembelian paket dan statusnya tersimpan di akun demo kamu.
+            Riwayat pembelian paket dan statusnya tersimpan di akunmu.
           </p>
+          {galatAkun && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={17} />
+              {galatAkun}
+            </p>
+          )}
           <div className="gate-actions">
             <Link
               href={`/masuk?next=${encodeURIComponent("/transaksi")}`}

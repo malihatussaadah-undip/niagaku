@@ -13,8 +13,8 @@ export default function AuthLayout({ children }) {
       </header>
       <main className="auth-main">{children}</main>
       <p className="auth-foot">
-        © {new Date().getFullYear()} Niagaku · Versi demo, data tersimpan di
-        browser
+        © {new Date().getFullYear()} Niagaku · Akun aman, data tersimpan di
+        server
       </p>
     </div>
   );

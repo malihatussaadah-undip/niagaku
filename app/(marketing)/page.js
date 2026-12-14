@@ -99,7 +99,7 @@ const faqLanding = [
   {
     tanya: "Apakah data saya aman?",
     jawab:
-      "Versi ini adalah demo. Data akun, kuota, riwayat, dan transaksi hanya tersimpan di penyimpanan browser perangkatmu, bukan di server.",
+      "Data akun, kuota, riwayat, dan transaksi tersimpan di database Supabase. Kata sandi dikelola Supabase Auth, dan kuota/transaksi hanya bisa diubah lewat server. Pembayaran QRIS masih simulasi.",
   },
 ];
 

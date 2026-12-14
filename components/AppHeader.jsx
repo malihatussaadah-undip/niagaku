@@ -1,11 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import Logo from "./Logo";
 import { Icon } from "./Icons";
 import { useNiagaku } from "@/lib/use-niagaku";
-import { keluar } from "@/lib/store";
 import { inisial } from "@/lib/format";
 
 const tautan = [
@@ -17,11 +16,13 @@ const tautan = [
 export default function AppHeader() {
   const { user, state, ready } = useNiagaku();
   const pathname = usePathname();
-  const router = useRouter();
 
-  function logout() {
-    keluar();
-    router.push("/");
+  async function logout() {
+    try {
+      await fetch("/api/auth/logout", { method: "POST" });
+    } finally {
+      window.location.assign("/");
+    }
   }
 
   return (

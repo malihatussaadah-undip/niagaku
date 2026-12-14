@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useNiagaku } from "@/lib/use-niagaku";
 import { GAYA_BAHASA } from "@/lib/captions";
-import { catatGenerate } from "@/lib/store";
 import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
 import CopyButton from "./CopyButton";
@@ -80,7 +79,7 @@ function HistoryItem({ entri }) {
 }
 
 export default function DashboardClient() {
-  const { ready, user, state } = useNiagaku();
+  const { ready, user, state, error: galatAkun, refresh } = useNiagaku();
   const [form, setForm] = useState(FORM_AWAL);
   const [hasil, setHasil] = useState(null);
   const [galat, setGalat] = useState("");
@@ -155,22 +154,18 @@ export default function DashboardClient() {
       }
 
       const captions = data?.captions;
-      if (!Array.isArray(captions) || captions.length !== 3) {
+      if (!Array.isArray(captions) || captions.length !== 3 || !data?.entri) {
         setGalat(
           "Hasil caption dari Gemini tidak lengkap. Coba lagi sebentar lagi.",
         );
         return;
       }
 
-      // Kuota baru dipotong setelah Gemini berhasil membuat ketiga caption.
-      const hasilSimpan = catatGenerate({ ...form }, captions);
-      if (!hasilSimpan.ok) {
-        setGalat(hasilSimpan.pesan);
-        return;
-      }
-
-      setHasil(hasilSimpan.entri);
+      // Server sudah memotong kuota secara atomik setelah caption berhasil
+      // dibuat dan disimpan. Browser hanya menampilkan data terbaru.
+      setHasil(data.entri);
       setInfo("3 caption berhasil dibuat oleh Gemini. Kuota berkurang 1.");
+      await refresh();
       setTimeout(() => {
         hasilRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       }, 80);
@@ -215,8 +210,14 @@ export default function DashboardClient() {
           <h1>Masuk dulu untuk membuka dashboard.</h1>
           <p>
             Dashboard berisi form caption, sisa kuota, hasil generate, dan
-            riwayat. Kamu bisa memakai akun demo tanpa mendaftar.
+            riwayat yang tersimpan di akunmu.
           </p>
+          {galatAkun && (
+            <p className="form-error" role="alert">
+              <Icon name="alert" size={17} />
+              {galatAkun}
+            </p>
+          )}
           <div className="gate-actions">
             <Link href="/masuk" className="btn btn--primary">
               Masuk
@@ -228,7 +229,7 @@ export default function DashboardClient() {
           </div>
           <p className="demo-note">
             <Icon name="shield" size={15} />
-            Mode demo · data tersimpan di browser
+            Akun dan data tersimpan aman di server
           </p>
         </div>
       </div>
@@ -518,8 +519,8 @@ export default function DashboardClient() {
       <div className="dashboard-foot">
         <p>
           <Icon name="shield" size={15} />
-          Caption dibuat oleh Gemini. Akun, kuota, dan riwayat masih demo dan
-          disimpan di browser ini.
+          Caption dibuat oleh Gemini. Akun, kuota, dan riwayat tersimpan di
+          database Supabase dan hanya bisa diubah lewat server.
         </p>
         <p>
           Butuh bantuan? <Link href="/#faq">Baca FAQ</Link>
