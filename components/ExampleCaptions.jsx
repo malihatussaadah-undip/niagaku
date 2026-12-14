@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CONTOH_INPUT, buatCaption } from "@/lib/captions";
+import { useState } from "react";
+import { CONTOH_INPUT, CONTOH_CAPTIONS } from "@/lib/captions";
 import { Icon } from "./Icons";
 import CopyButton from "./CopyButton";
 
@@ -14,7 +14,7 @@ function formatHargaContoh(harga) {
 }
 
 export default function ExampleCaptions() {
-  const captions = useMemo(() => buatCaption(CONTOH_INPUT), []);
+  const captions = CONTOH_CAPTIONS;
   const [aktif, setAktif] = useState("instagram");
   const terpilih = captions.find((item) => item.id === aktif) || captions[0];
 
@@ -49,7 +49,7 @@ export default function ExampleCaptions() {
 
         <p className="example-note">
           <Icon name="sparkles" size={16} />
-          Caption di samping dibuat otomatis dari data contoh ini.
+          Contoh caption yang dihasilkan dari data produk di samping.
         </p>
       </aside>
 

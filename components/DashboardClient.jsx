@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useNiagaku } from "@/lib/use-niagaku";
-import { buatCaption, GAYA_BAHASA } from "@/lib/captions";
+import { GAYA_BAHASA } from "@/lib/captions";
 import { catatGenerate } from "@/lib/store";
 import { formatTanggal } from "@/lib/format";
 import { Icon } from "./Icons";
@@ -85,6 +85,7 @@ export default function DashboardClient() {
   const [hasil, setHasil] = useState(null);
   const [galat, setGalat] = useState("");
   const [info, setInfo] = useState("");
+  const [memproses, setMemproses] = useState(false);
   const hasilRef = useRef(null);
 
   const totalCaption = useMemo(
@@ -103,8 +104,10 @@ export default function DashboardClient() {
     setForm((sebelumnya) => ({ ...sebelumnya, [field]: value }));
   }
 
-  function buat(event) {
+  async function buat(event) {
     event.preventDefault();
+    if (memproses) return;
+
     setGalat("");
     setInfo("");
 
@@ -129,19 +132,62 @@ export default function DashboardClient() {
       return;
     }
 
-    const captions = buatCaption(form);
-    const hasilSimpan = catatGenerate({ ...form }, captions);
+    setMemproses(true);
+    const kontrol = new AbortController();
+    const batas = setTimeout(() => kontrol.abort(), 60000);
 
-    if (!hasilSimpan.ok) {
-      setGalat(hasilSimpan.pesan);
-      return;
+    try {
+      const respons = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+        signal: kontrol.signal,
+      });
+
+      const data = await respons.json().catch(() => null);
+
+      if (!respons.ok) {
+        setGalat(
+          data?.error ||
+            "Gagal membuat caption. Coba lagi sebentar lagi.",
+        );
+        return;
+      }
+
+      const captions = data?.captions;
+      if (!Array.isArray(captions) || captions.length !== 3) {
+        setGalat(
+          "Hasil caption dari Gemini tidak lengkap. Coba lagi sebentar lagi.",
+        );
+        return;
+      }
+
+      // Kuota baru dipotong setelah Gemini berhasil membuat ketiga caption.
+      const hasilSimpan = catatGenerate({ ...form }, captions);
+      if (!hasilSimpan.ok) {
+        setGalat(hasilSimpan.pesan);
+        return;
+      }
+
+      setHasil(hasilSimpan.entri);
+      setInfo("3 caption berhasil dibuat oleh Gemini. Kuota berkurang 1.");
+      setTimeout(() => {
+        hasilRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 80);
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        setGalat(
+          "Permintaan terlalu lama. Periksa koneksi internet lalu coba lagi.",
+        );
+      } else {
+        setGalat(
+          "Tidak dapat menghubungi server. Periksa koneksi internet lalu coba lagi.",
+        );
+      }
+    } finally {
+      clearTimeout(batas);
+      setMemproses(false);
     }
-
-    setHasil(hasilSimpan.entri);
-    setInfo("3 caption berhasil dibuat. Kuota berkurang 1.");
-    setTimeout(() => {
-      hasilRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 80);
   }
 
   if (!ready) {
@@ -263,7 +309,7 @@ export default function DashboardClient() {
               </span>
               <h2 id="judul-form">Data jualanmu</h2>
             </div>
-            <span className="chip">3 caption / generate</span>
+            <span className="chip">Gemini · 3 caption</span>
           </div>
 
           <form className="generator-form" onSubmit={buat}>
@@ -351,10 +397,24 @@ export default function DashboardClient() {
                 </Link>
               </div>
             ) : (
-              <button type="submit" className="btn btn--primary btn--block">
-                <Icon name="sparkles" size={18} />
-                Buat 3 caption
-                <span className="btn-note">1 kuota</span>
+              <button
+                type="submit"
+                className="btn btn--primary btn--block"
+                disabled={memproses}
+                aria-busy={memproses}
+              >
+                {memproses ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" />
+                    Gemini menulis...
+                  </>
+                ) : (
+                  <>
+                    <Icon name="sparkles" size={18} />
+                    Buat 3 caption
+                    <span className="btn-note">1 kuota</span>
+                  </>
+                )}
               </button>
             )}
           </form>
@@ -407,8 +467,8 @@ export default function DashboardClient() {
               </span>
               <h3>Hasil caption muncul di sini</h3>
               <p>
-                Setelah kamu mengisi data produk dan menekan tombol buat, tiga
-                versi caption akan tampil di halaman ini.
+                Setelah kamu mengisi data produk dan menekan tombol buat, Gemini
+                akan menulis tiga versi caption di halaman ini.
               </p>
               <div className="empty-chips">
                 <span className="chip">
@@ -458,7 +518,8 @@ export default function DashboardClient() {
       <div className="dashboard-foot">
         <p>
           <Icon name="shield" size={15} />
-          Mode demo: akun, kuota, dan riwayat disimpan di browser ini.
+          Caption dibuat oleh Gemini. Akun, kuota, dan riwayat masih demo dan
+          disimpan di browser ini.
         </p>
         <p>
           Butuh bantuan? <Link href="/#faq">Baca FAQ</Link>
